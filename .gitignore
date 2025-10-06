@@ -1,4 +1,5 @@
 node_modules
+./node_modules
 dist
 coverage
 snapshot.json
@@ -18,3 +19,4 @@ bun.lock
 bun.lock.json
 bun.lock.yaml
 bun.lock.json
+koko-exchange/node_modules/
