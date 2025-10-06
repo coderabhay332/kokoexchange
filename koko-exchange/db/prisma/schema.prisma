@@ -1,0 +1,110 @@
+// This is your Prisma schema file.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id        String        @id @default(uuid())
+  username  String        @unique
+  email     String        @unique
+  password  String
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  assets    UserAsset[]   // relation to assets owned
+  trades    Trade[]
+  transactions Transaction[]
+}
+
+model Asset {
+  id        String        @id @default(uuid())
+  symbol    String        @unique   // e.g., BTC, ETH, INR
+  name      String                    // e.g., Bitcoin, Ethereum
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  holders   UserAsset[]
+  transactions Transaction[]
+  trades    Trade[]
+ 
+}
+
+model UserAsset {
+  id        String   @id @default(uuid())
+  userId    String
+  assetId   String
+  balance   Decimal  @default(0.0)  // user balance of that asset
+  locked    Decimal  @default(0.0)  // for open orders (reserved balance)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user      User     @relation(fields: [userId], references: [id])
+  asset     Asset    @relation(fields: [assetId], references: [id])
+
+  @@unique([userId, assetId])  // one user can hold one row per asset
+}
+
+model Trade {
+  id           String    @id @default(uuid())
+  userId       String
+  assetId      String
+  type         TradeType     // BUY or SELL
+  price        Decimal       // price per unit
+  quantity     Decimal       // amount traded
+  total        Decimal       // price * quantity
+  createdAt    DateTime      @default(now()) @db.Timestamptz
+
+  user         User          @relation(fields: [userId], references: [id])
+  asset        Asset         @relation(fields: [assetId], references: [id])
+
+  @@index([createdAt])        // index for time-series queries
+  @@index([userId, assetId])  // index for user-asset lookups
+}
+
+model Transaction {
+  id         String    @id @default(uuid())
+  userId     String
+  assetId    String
+  type       TransactionType   // DEPOSIT, WITHDRAWAL, TRADE
+  amount     Decimal
+  status     TransactionStatus // PENDING, COMPLETED, FAILED
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  reference  String?             // optional: tx hash or external reference
+
+  user       User     @relation(fields: [userId], references: [id])
+  asset      Asset    @relation(fields: [assetId], references: [id])
+}
+
+enum TransactionType {
+  DEPOSIT
+  WITHDRAWAL
+  TRADE
+}
+
+enum TransactionStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+
+enum TradeType {
+  BUY
+  SELL
+}
+
+model TataPrice {
+  id            String   @id @default(uuid())
+  time          DateTime @db.Timestamptz
+  price         Decimal
+  volume        Decimal
+  currency_code String
+  createdAt     DateTime @default(now())
+}

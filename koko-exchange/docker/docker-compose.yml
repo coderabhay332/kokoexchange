@@ -1,0 +1,119 @@
+services:
+  postgres:
+    image: timescale/timescaledb:latest-pg15
+    container_name: postgres
+    environment:
+      POSTGRES_DB: orderbook
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - app-network
+
+  redis:
+    image: redis:latest
+    container_name: redis
+    ports:
+      - "6379:6379"
+    networks:
+      - app-network
+
+  api:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      args:
+        SERVICE_NAME: api
+    container_name: api
+    ports:
+      - "3000:3000"
+    env_file:
+      - ../.env
+    environment:
+      - NODE_ENV=production
+    command: ["sh", "-c", "npx prisma db push && npm run start"]
+    depends_on:
+      - redis
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  db:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      args:
+        SERVICE_NAME: db
+    container_name: db
+    environment:
+      - NODE_ENV=production
+      - POSTGRESS_URL=postgresql://postgres:postgres@postgres:5432/orderbook
+      - POSTGRESS_USERNAME=postgres
+      - POSTGRESS_HOST=postgres
+      - POSTGRESS_DATABASE_NAME=orderbook
+      - POSTGRESS_PASSWORD=postgres
+      - POSTGRESS_PORT=5432
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  engine:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      args:
+        SERVICE_NAME: engine
+    container_name: engine
+    environment:
+      - NODE_ENV=production
+      - WITH_SNAPSHOT=true
+    depends_on:
+      - redis
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  mm:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      args:
+        SERVICE_NAME: mm
+    container_name: mm
+    environment:
+      - NODE_ENV=production
+    depends_on:
+      - api
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  ws:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      args:
+        SERVICE_NAME: ws
+    container_name: ws
+    ports:
+      - "3001:3001"
+    environment:
+      - NODE_ENV=production
+    depends_on:
+      - redis
+    networks:
+      - app-network
+    restart: unless-stopped
+
+networks:
+  app-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
