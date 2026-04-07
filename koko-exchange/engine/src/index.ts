@@ -4,7 +4,9 @@ import { Engine } from "./trade/Engine";
 
 async function main() {
     const engine = new Engine(); 
-    const redisClient = createClient({ url: 'redis://localhost:6379' });
+    const defaultUrl = process.env.NODE_ENV === 'production' ? 'redis://redis:6379' : 'redis://localhost:6379';
+    const redisUrl = process.env.REDIS_URL || defaultUrl;
+    const redisClient = createClient({ url: redisUrl });
     
     try {
         await redisClient.connect();

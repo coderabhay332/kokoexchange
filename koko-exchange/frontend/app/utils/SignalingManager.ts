@@ -1,13 +1,13 @@
 import { Ticker } from "./types";
 
 // export const BASE_URL = "wss://ws.backpack.exchange/"
-export const BASE_URL = "ws://localhost:3001"
+export const BASE_URL = "ws://3.84.244.161:3001"
 
 export class SignalingManager {
     private ws: WebSocket;
     private static instance: SignalingManager;
     private bufferedMessages: any[] = [];
-    private callbacks: any = {};
+    private callbacks: Record<string, { callback: (arg: any) => void; id: string }[]> = {};
     private id: number;
     private initialized: boolean = false;
 

@@ -13,7 +13,8 @@ export class SubscriptionManager {
     private upstreamDesiredSubs: Set<string> = new Set();
 
     private constructor() {
-        const redisUrl = process.env.NODE_ENV === 'production' ? 'redis://localhost:6379' : 'redis://localhost:6379';
+        const defaultUrl = process.env.NODE_ENV === 'production' ? 'redis://redis:6379' : 'redis://localhost:6379';
+        const redisUrl = process.env.REDIS_URL || defaultUrl;
         this.redisClient = createClient({ url: redisUrl });
         this.redisClient.connect().then(() => {
             console.log("Connected to Redis");

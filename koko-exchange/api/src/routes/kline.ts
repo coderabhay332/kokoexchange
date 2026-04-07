@@ -12,6 +12,11 @@ const pgClient = new Client({
 let isPgConnected = false;
 async function ensurePgConnected() {
     if (isPgConnected) return;
+    if ((pgClient as any)._connected || (pgClient as any)._ending) {
+        // Client already connected, skip
+        isPgConnected = true;
+        return;
+    }
     try {
         await pgClient.connect();
         isPgConnected = true;
@@ -29,39 +34,53 @@ klineRouter.get("/", async (req, res) => {
     } catch (err) {
         return res.status(503).json({ message: "Database unavailable", error: (err as Error).message });
     }
-    const { market, interval, startTime, endTime } = req.query;
+    const { symbol, market, interval, startTime, endTime } = req.query;
+    
+    // Use symbol or market (for backward compatibility)
+    const marketSymbol = (symbol || market) as string;
+
+    // Validate required parameters
+    if (!marketSymbol) {
+        return res.status(400).json({ message: 'Missing required parameter: symbol or market' });
+    }
+    if (!interval) {
+        return res.status(400).json({ message: 'Missing required parameter: interval' });
+    }
+    if (!startTime || !endTime) {
+        return res.status(400).json({ message: 'Missing required parameter: startTime and endTime' });
+    }
 
     let query;
     switch (interval) {
         case '1m':
-            query = `SELECT * FROM klines_1m WHERE bucket >= $1 AND bucket <= $2`;
+            query = `SELECT * FROM klines_1m WHERE currency_code = $1 AND bucket >= $2 AND bucket <= $3 ORDER BY bucket`;
             break;
         case '1h':
-            query = `SELECT * FROM klines_1m WHERE  bucket >= $1 AND bucket <= $2`;
+            query = `SELECT * FROM klines_1h WHERE currency_code = $1 AND bucket >= $2 AND bucket <= $3 ORDER BY bucket`;
             break;
         case '1w':
-            query = `SELECT * FROM klines_1w WHERE bucket >= $1 AND bucket <= $2`;
+            query = `SELECT * FROM klines_1w WHERE currency_code = $1 AND bucket >= $2 AND bucket <= $3 ORDER BY bucket`;
             break;
         default:
-            return res.status(400).send('Invalid interval');
+            return res.status(400).json({ message: 'Invalid interval. Use 1m, 1h, or 1w' });
     }
 
     try {
         //@ts-ignore
-        const result = await pgClient.query(query, [new Date(startTime * 1000 as string), new Date(endTime * 1000 as string)]);
+        const result = await pgClient.query(query, [marketSymbol, new Date(Number(startTime) * 1000), new Date(Number(endTime) * 1000)]);
         res.json(result.rows.map(x => ({
             close: x.close,
             end: x.bucket,
             high: x.high,
             low: x.low,
             open: x.open,
-            quoteVolume: x.quoteVolume,
-            start: x.start,
-            trades: x.trades,
+            quoteVolume: "0", // Not available in materialized view
+            start: x.bucket, // Use bucket as start time
+            trades: "0", // Not available in materialized view
             volume: x.volume,
         })));
     } catch (err) {
         console.log(err);
-        res.status(500).send(err);
+        res.status(500).json({ message: 'Error querying database', error: (err as Error).message });
     }
 });

@@ -8,13 +8,29 @@ const USER_ID = "5";
 
 async function main() {
     const price = 1000 + Math.random() * 10;
-    const openOrders = await axios.get(`${BASE_URL}/api/v1/order/open?userId=${USER_ID}&market=${MARKET}`);
+    let orders: any[] = [];
+    try {
+        const openOrders = await axios.get(`${BASE_URL}/api/v1/order/open?userId=${USER_ID}&market=${MARKET}`);
+        orders = Array.isArray(openOrders.data) ? openOrders.data : openOrders.data?.orders || [];
+    } catch (e) {
+        await new Promise(r => setTimeout(r, 1000));
+        return main();
+    }
 
-    const totalBids = openOrders.data.filter((o: any) => o.side === "buy").length;
-    const totalAsks = openOrders.data.filter((o: any) => o.side === "sell").length;
+    const totalBids = orders.filter((o: any) => o.side === "buy").length;
+    const totalAsks = orders.filter((o: any) => o.side === "sell").length;
 
-    const cancelledBids = await cancelBidsMoreThan(openOrders.data, price);
-    const cancelledAsks = await cancelAsksLessThan(openOrders.data, price);
+    // Ensure we have budget for at least one unit at current price: cancel oldest bid if short on INR
+    const balance = await getBalance();
+    if ((balance?.INR?.available || 0) < price) {
+        const existingBid = orders.find((o: any) => o.side === "buy");
+        if (existingBid) {
+            await axios.delete(`${BASE_URL}/api/v1/order`, { data: { orderId: existingBid.orderId, market: MARKET } });
+        }
+    }
+
+    const cancelledBids = await cancelBidsMoreThan(orders, price);
+    const cancelledAsks = await cancelAsksLessThan(orders, price);
 
 
     let bidsToAdd = TOTAL_BIDS - totalBids - cancelledBids;
@@ -46,6 +62,15 @@ async function main() {
     await new Promise(resolve => setTimeout(resolve, 1000));
 
     main();
+}
+
+async function getBalance() {
+    try {
+        const res = await axios.get(`${BASE_URL}/api/v1/order/balance?userId=${USER_ID}`);
+        return res.data;
+    } catch {
+        return {} as any;
+    }
 }
 
 async function cancelBidsMoreThan(openOrders: any[], price: number) {

@@ -78,3 +78,14 @@ To run a specific service:
 ```bash
 docker-compose up <service-name>
 ```
+
+## Troubleshooting External Access
+
+If you cannot access the API from outside the server (e.g., `http://external-ip:3000`), see:
+
+- **[README-TROUBLESHOOTING.md](README-TROUBLESHOOTING.md)** - Detailed troubleshooting guide
+- **Quick Fix Scripts:**
+  - Linux/macOS: `./fix-security-group.sh`
+  - Windows: `.\fix-security-group.ps1`
+
+The issue is usually an **AWS Security Group** blocking port 3000. The scripts will automatically open it for you.

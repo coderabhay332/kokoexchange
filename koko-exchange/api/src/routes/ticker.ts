@@ -6,7 +6,15 @@ export const tickersRouter = Router();
 // Returns list of markets from Backpack mapped to the frontend's ticker shape
 tickersRouter.get("/", async (req, res) => {
     try {
-        const response = await fetch("https://api.backpack.exchange/api/v1/markets");
+        // Add timeout to prevent hanging
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 5000); // 5 second timeout
+        
+        const response = await fetch("https://api.backpack.exchange/api/v1/markets", {
+            signal: controller.signal
+        });
+        clearTimeout(timeoutId);
+        
         if (!response.ok) {
             return res.status(502).json({ message: "Failed to fetch markets" });
         }
@@ -20,20 +28,29 @@ tickersRouter.get("/", async (req, res) => {
                 "https://api.backpack.exchange/api/v1/ticker/24hr"
             ];
             for (const url of statsCandidates) {
-                const r = await fetch(url);
-                if (r.ok) {
-                    const data = await r.json();
-                    // Build a symbol->stats map. Support common shapes.
-                    if (Array.isArray(data)) {
-                        const map: Record<string, any> = {};
-                        for (const row of data) {
-                            const sym = row?.symbol ?? row?.market ?? row?.name;
-                            if (!sym) continue;
-                            map[sym] = row;
+                try {
+                    const statsController = new AbortController();
+                    const statsTimeoutId = setTimeout(() => statsController.abort(), 3000);
+                    const r = await fetch(url, { signal: statsController.signal });
+                    clearTimeout(statsTimeoutId);
+                    
+                    if (r.ok) {
+                        const data = await r.json();
+                        // Build a symbol->stats map. Support common shapes.
+                        if (Array.isArray(data)) {
+                            const map: Record<string, any> = {};
+                            for (const row of data) {
+                                const sym = row?.symbol ?? row?.market ?? row?.name;
+                                if (!sym) continue;
+                                map[sym] = row;
+                            }
+                            symbolToStats = map;
+                            break;
                         }
-                        symbolToStats = map;
-                        break;
                     }
+                } catch (err) {
+                    // Continue to next candidate or fall back to empty stats
+                    continue;
                 }
             }
         } catch (_) {

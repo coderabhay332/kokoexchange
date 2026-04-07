@@ -32,7 +32,9 @@ export class RedisManager {
     private static instance: RedisManager;
 
     constructor() {
-        this.client = createClient({ url: 'redis://localhost:6379' });
+        const defaultUrl = process.env.NODE_ENV === 'production' ? 'redis://redis:6379' : 'redis://localhost:6379';
+        const redisUrl = process.env.REDIS_URL || defaultUrl;
+        this.client = createClient({ url: redisUrl });
         this.client.connect();
     }
 

@@ -1,0 +1,45 @@
+# VCS
+.git
+.gitignore
+
+# Node artifacts
+**/node_modules
+**/dist
+**/.next
+**/.turbo
+**/.cache
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-store
+
+# OS/editor
+.DS_Store
+Thumbs.db
+*.swp
+.idea
+.vscode
+
+# Docker
+**/Dockerfile*
+**/docker-compose*
+
+# Local env and secrets
+.env
+*.env*
+
+# Large/unneeded project areas for API/engine/ws/db builds
+frontend/
+**/coverage
+**/snapshot.json
+**/*.rdb
+
+# Build outputs in nested dist folders already matched, but keep explicit
+api/dist
+engine/dist
+ws/dist
+
+db/dist
+
+# Misc
+**/*.log
